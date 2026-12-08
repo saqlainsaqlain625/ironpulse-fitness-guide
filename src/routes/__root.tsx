@@ -84,12 +84,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "IronPulse Fitness Gym — AI Assistant" },
       { name: "description", content: "Chat with the IronPulse Fitness Gym AI assistant about timings, packages, memberships and training." },
-      { name: "author", content: "Lovable" },
+      { name: "author", content: "IronPulse Fitness Gym" },
       { property: "og:title", content: "IronPulse Fitness Gym — AI Assistant" },
       { property: "og:description", content: "Chat with the IronPulse Fitness Gym AI assistant about timings, packages, memberships and training." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {

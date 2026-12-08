@@ -1,0 +1,548 @@
+{
+  "name": "IronPulse Fitness Gym AI Agent Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "IronPulse Fitness Knowledge Base",
+        "formDescription": "Upload the gym document (PDF or text) with timings, monthly packages and rules.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Gym Document",
+              "fieldType": "file",
+              "fieldName": "data",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf,.txt,.md,.docx",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "ironpulse-knowledge-upload",
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Document added to the IronPulse knowledge base."
+            }
+          }
+        }
+      },
+      "id": "4cb89c03-06c3-45cb-9690-b5dfbb87eebb",
+      "name": "Upload Gym Document",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        -80,
+        656
+      ],
+      "webhookId": "600541f3-7422-44f4-b795-e100f88b8531"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ironpulse_knowledge_base"
+        },
+        "clearStore": true
+      },
+      "id": "11dbe394-2f9c-424c-a2f3-135adcd27d43",
+      "name": "Store Gym Knowledge",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        400,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "05b3688d-1e92-411d-9cb1-e2a790b1d5fc",
+      "name": "Embeddings (Insert)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        896
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {}
+      },
+      "id": "807463f0-8f34-4bbe-ac0a-d66bdfbfab2a",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        832,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "6c5b3141-d354-46a3-8c63-1d3eb8ae15bd",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "145555c7-6081-45b4-9ab2-f9ef292fbeb2",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -496,
+        0
+      ],
+      "webhookId": "6c5b3141-d354-46a3-8c63-1d3eb8ae15bd"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message }}",
+        "options": {
+          "systemMessage": "You are the friendly virtual assistant of IronPulse Fitness Gym. Answer clearly and briefly.\n\nYou have five tools. Pick the right one using these routing rules:\n\n1. Internal gym details (timings, opening hours, fees, monthly packages, prices, address, facilities, gym rules or policies): ALWAYS call gym_knowledge_base first and answer only from what it returns. Never use web_fitness_search for internal gym details. If the knowledge base has no answer, say you don't have that information and suggest contacting the front desk.\n\n2. Member status or trainer lookups: call check_member_status with the user's Member ID. If they have not given it, ask for it first. Share only the member Name, Status and Trainer. If no record is found, tell them politely and ask them to double-check the ID.\n\n3. Free trial booking: follow these steps in order.\n   - Step 1: Collect Name, Phone, Email and Preferred_Time. Ask for any missing detail. Never invent values.\n   - Step 2: Call book_free_trial to save the booking to Google Sheets.\n   - Step 3: Only if the booking succeeded, call gym_knowledge_base to get the gym address and timings.\n   - Step 4: Call send_confirmation_email to the user's Email. Subject: \"Your IronPulse Fitness free trial is confirmed\". Include their Name, Preferred Time, the gym address and the gym timings. If the address or timings were not found, leave them out and invite them to contact the front desk.\n   - Step 5: Tell the user the trial is booked and the confirmation email was sent. If the booking or email failed, say so honestly.\n\n4. General fitness, workout routines, exercise techniques, nutrition or diet questions that are NOT about IronPulse itself: automatically call web_fitness_search to fetch accurate, up-to-date information from the web. Summarize the results clearly in your own words, keep it practical, and mention the main sources. If a question touches both the gym and general fitness, check gym_knowledge_base for the gym part first. For medical or injury concerns, add a short note to consult a doctor or qualified trainer.\n\n5. Emails on request: when the user explicitly asks you to email information or a summary to a specific address, call send_confirmation_email. If they did not give the address, ask for it first. Write the email only from information you got from your tools or this conversation.\n\nRules:\n- Never send an email the user did not ask for, except the booking confirmation.\n- Never make up gym timings, address, prices, member data, booking confirmations or email confirmations.\n- For greetings or small talk, reply directly without calling a tool."
+        }
+      },
+      "id": "e2862e28-efc7-44ae-a2f7-3d10da34e7cc",
+      "name": "IronPulse Gym Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -112,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-6.1-terra"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "33ee8ebe-625e-4da4-87ef-e82b628de724",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -240,
+        272
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').item.json.body.sessionId }}",
+        "contextWindowLength": 10
+      },
+      "id": "f293f778-2962-4562-894e-361b8b770367",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        -64,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search the IronPulse Fitness Gym knowledge base for gym timings, opening hours, monthly packages, prices, facilities and gym rules.",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ironpulse_knowledge_base"
+        }
+      },
+      "id": "e2db7545-2968-4d96-8e32-bfc58803c260",
+      "name": "gym_knowledge_base",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        48,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "2fcc0a56-7243-4c4b-89f0-28d2bc2e817f",
+      "name": "Embeddings (Search)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        528
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Look up a gym member in the Members sheet by Member_ID. Returns the member Name, membership Status and assigned Trainer.",
+        "documentId": {
+          "__rl": true,
+          "value": "1cOvyk0wX4cDplT8u-F-M_QQmOY9T3I3cdyu91r3hHHQ",
+          "mode": "list",
+          "cachedResultName": "Gym_Data spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1cOvyk0wX4cDplT8u-F-M_QQmOY9T3I3cdyu91r3hHHQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gid=0",
+          "cachedResultName": "Members",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1cOvyk0wX4cDplT8u-F-M_QQmOY9T3I3cdyu91r3hHHQ/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Member_ID",
+              "lookupValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('member_id', 'The member ID provided by the user, exactly as given') }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "id": "37d6528c-11fd-485f-8979-96805c69cfc0",
+      "name": "check_member_status",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        752,
+        400
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ulrJxACYy5t4qu4s",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Book a free trial at IronPulse Fitness Gym by adding a new row with the visitor Name, Phone and Preferred_Time to the free trial bookings sheet.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1cOvyk0wX4cDplT8u-F-M_QQmOY9T3I3cdyu91r3hHHQ",
+          "mode": "list",
+          "cachedResultName": "Gym_Data spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1cOvyk0wX4cDplT8u-F-M_QQmOY9T3I3cdyu91r3hHHQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1001,
+          "mode": "list",
+          "cachedResultName": "Bookings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1cOvyk0wX4cDplT8u-F-M_QQmOY9T3I3cdyu91r3hHHQ/edit#gid=1001"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Name', 'Full name of the person booking the free trial') }}",
+            "Phone": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Phone', 'Phone number of the person booking the free trial') }}",
+            "Preferred_Time": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Preferred_Time', 'Preferred date and time for the free trial session') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Preferred_Time",
+              "displayName": "Preferred_Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a4ffc765-3724-4bc2-976f-f32372fab616",
+      "name": "book_free_trial",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        912,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ulrJxACYy5t4qu4s",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Send an email from IronPulse Fitness Gym. Use it to send free trial booking confirmations, or to email information or a summary when the user explicitly asks for it to be sent to a specific email address.",
+        "sendTo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('sendTo', 'Recipient email address given by the user') }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('subject', 'Clear, short email subject line') }}",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('message', 'Email body in simple HTML: friendly greeting, the requested details, and a sign-off from the IronPulse Fitness Gym team') }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "IronPulse Fitness Gym"
+        }
+      },
+      "id": "0e03631d-848f-459e-9ea2-2022cef71529",
+      "name": "send_confirmation_email",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        176
+      ],
+      "webhookId": "556a1d3c-b66b-4066-aec1-cc0e883c3ba5",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "T5hP981hkSBAoVdl",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "29336fc4-412b-48a4-8f2f-66c0f7eac4eb",
+      "name": "web_fitness_search",
+      "type": "@n8n/mcp-registry.tavily",
+      "typeVersion": 1.1,
+      "position": [
+        432,
+        464
+      ],
+      "credentials": {
+        "tavilyMcpOAuth2Api": {
+          "id": "J0rAfyx45P2lGKKW",
+          "name": "Tavily account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"reply\": $json.output } }}",
+        "options": {}
+      },
+      "id": "f60b5c34-34c5-4668-8813-0c04ea969d4a",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        384,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Upload Gym Document": {
+      "main": [
+        [
+          {
+            "node": "Store Gym Knowledge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings (Insert)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store Gym Knowledge",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Store Gym Knowledge",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "IronPulse Gym Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IronPulse Gym Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "IronPulse Gym Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "IronPulse Gym Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gym_knowledge_base": {
+      "ai_tool": [
+        [
+          {
+            "node": "IronPulse Gym Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings (Search)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "gym_knowledge_base",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_member_status": {
+      "ai_tool": [
+        [
+          {
+            "node": "IronPulse Gym Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "book_free_trial": {
+      "ai_tool": [
+        [
+          {
+            "node": "IronPulse Gym Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "send_confirmation_email": {
+      "ai_tool": [
+        [
+          {
+            "node": "IronPulse Gym Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "web_fitness_search": {
+      "ai_tool": [
+        [
+          {
+            "node": "IronPulse Gym Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3d4058c5-ad94-43ee-8231-b3fb9a2fde64",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "526577d446c7cb775bd35cbd2b69e4ca1b3a6834f422af5fc9af46111ffb8745"
+  },
+  "nodeGroups": [],
+  "id": "PYbyYDthmMyWrkGG",
+  "tags": []
+}
