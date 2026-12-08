@@ -1,5 +1,7 @@
 # IronPulse Fitness Gym — Full-Stack AI Assistant
 
+**Live Demo:** [https://saqlainsaqlain625.github.io/ironpulse-fitness-guide/](https://saqlainsaqlain625.github.io/ironpulse-fitness-guide/)
+
 A full-stack agentic AI web application for **IronPulse Fitness Gym**, pairing a modern **React + TypeScript + Tailwind CSS** chat interface with an **n8n multi-tool AI agent backend**. Visitors and members can inquire about gym hours and membership plans via a RAG knowledge base, look up real-time membership status and assigned trainers, book free trial sessions with automated email confirmations, and get evidence-based workout and nutrition guidance.
 
 ---
@@ -131,6 +133,9 @@ Create a Google Spreadsheet (e.g., `Gym_Data`) with two tabs matching the column
 
 ```text
 ironpulse-fitness-guide/
+├── .github/
+│   └── workflows/
+│       └── deploy.yml               # GitHub Actions CI/CD workflow for GitHub Pages
 ├── n8n-workflow/
 │   └── ironpulse-gym-agent.json     # Exported n8n agentic AI workflow (RAG, Sheets, Gmail, Tavily)
 ├── public/
@@ -142,23 +147,22 @@ ironpulse-fitness-guide/
 │   ├── hooks/
 │   │   └── use-mobile.tsx
 │   ├── lib/
-│   │   ├── error-capture.ts         # Server/client error formatting utilities
-│   │   ├── error-page.ts            # Fallback SSR error page renderer
+│   │   ├── error-capture.ts         # Error formatting utilities
+│   │   ├── error-page.ts            # Fallback error page renderer
 │   │   └── utils.ts                 # Tailwind class merge helper (cn)
 │   ├── routes/
-│   │   ├── __root.tsx               # Root layout, document head metadata, QueryClient & Toaster
-│   │   └── index.tsx                # IronPulse AI Assistant chat interface & webhook client
+│   │   ├── __root.tsx               # Root layout route
+│   │   └── index.tsx                # Index route wrapper
 │   ├── test/
 │   │   ├── app-routing.test.tsx     # Vitest route-matching test
 │   │   └── setup.ts
-│   ├── router.tsx                   # TanStack Router configuration
-│   ├── routeTree.gen.ts             # Generated route tree
-│   ├── server.ts                    # SSR server entry
-│   ├── start.ts                     # TanStack Start middleware setup
+│   ├── App.tsx                      # IronPulse AI Assistant chat interface & webhook client
+│   ├── main.tsx                     # React SPA entry point
 │   └── styles.css                   # Tailwind v4 design tokens & markdown styling
+├── index.html                       # Static HTML shell for Vite & GitHub Pages
 ├── package.json
 ├── tsconfig.json
-├── vite.config.ts
+├── vite.config.ts                   # Vite build config (base: /ironpulse-fitness-guide/)
 └── vitest.config.ts
 ```
 
