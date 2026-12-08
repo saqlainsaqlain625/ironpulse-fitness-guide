@@ -2,12 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { toast } from "sonner";
-import { Dumbbell, Settings, Trash2, Send, Check, Bot } from "lucide-react";
+import { Dumbbell, Settings, Trash2, Send, Check, Bot, AlertCircle, X } from "lucide-react";
 
 type Msg = { id: string; role: "user" | "assistant"; content: string; error?: boolean };
 
 const WEBHOOK_KEY = "ironpulse_webhook_url";
 const SESSION_KEY = "ironpulse_session_id";
+const DEFAULT_WEBHOOK_URL = "https://saqoo.app.n8n.cloud/webhook/6c5b3141-d354-46a3-8c63-1d3eb8ae15bd";
 const CHIPS = ["Timings & Packages", "Check Membership (M-101)", "Book Free Trial", "Deadlift Technique"];
 
 const WELCOME: Msg = {
@@ -17,9 +18,10 @@ const WELCOME: Msg = {
 };
 
 export function App() {
-  const [webhook, setWebhook] = useState("");
-  const [draftUrl, setDraftUrl] = useState("");
+  const [webhook, setWebhook] = useState(DEFAULT_WEBHOOK_URL);
+  const [draftUrl, setDraftUrl] = useState(DEFAULT_WEBHOOK_URL);
   const [showSettings, setShowSettings] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [sessionId, setSessionId] = useState("");
   const [messages, setMessages] = useState<Msg[]>([WELCOME]);
   const [input, setInput] = useState("");
@@ -27,10 +29,10 @@ export function App() {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const url = localStorage.getItem(WEBHOOK_KEY) ?? "";
+    const savedUrl = localStorage.getItem(WEBHOOK_KEY)?.trim();
+    const url = savedUrl || DEFAULT_WEBHOOK_URL;
     setWebhook(url);
     setDraftUrl(url);
-    if (!url) setShowSettings(true);
     let sid = localStorage.getItem(SESSION_KEY);
     if (!sid) {
       sid = crypto.randomUUID();
@@ -45,6 +47,15 @@ export function App() {
 
   const saveUrl = () => {
     const url = draftUrl.trim();
+    if (!url) {
+      localStorage.removeItem(WEBHOOK_KEY);
+      setWebhook(DEFAULT_WEBHOOK_URL);
+      setDraftUrl(DEFAULT_WEBHOOK_URL);
+      setOffline(false);
+      setShowSettings(false);
+      toast.success("Restored default Webhook URL");
+      return;
+    }
     try {
       new URL(url);
     } catch {
@@ -53,6 +64,7 @@ export function App() {
     }
     localStorage.setItem(WEBHOOK_KEY, url);
     setWebhook(url);
+    setOffline(false);
     setShowSettings(false);
     toast.success("Webhook URL saved");
   };
@@ -62,22 +74,19 @@ export function App() {
     localStorage.setItem(SESSION_KEY, sid);
     setSessionId(sid);
     setMessages([WELCOME]);
+    setOffline(false);
     toast.success("Chat cleared");
   };
 
   const send = async (text: string) => {
     const message = text.trim();
     if (!message || loading) return;
-    if (!webhook) {
-      toast.error("Add your n8n Webhook URL in settings first");
-      setShowSettings(true);
-      return;
-    }
+    const targetUrl = webhook || DEFAULT_WEBHOOK_URL;
     setInput("");
     setMessages((m) => [...m, { id: crypto.randomUUID(), role: "user", content: message }]);
     setLoading(true);
     try {
-      const res = await fetch(webhook, {
+      const res = await fetch(targetUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message, sessionId }),
@@ -94,13 +103,22 @@ export function App() {
         reply = raw;
       }
       if (!reply) throw new Error('Response did not include a "reply" field');
+      setOffline(false);
       setMessages((m) => [...m, { id: crypto.randomUUID(), role: "assistant", content: reply }]);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Unknown error";
-      toast.error("Couldn't reach the assistant", { description: msg });
+    } catch {
+      setOffline(true);
+      toast.error("Assistant is currently in standby", {
+        description: "The n8n workflow may be paused or temporarily unreachable.",
+      });
       setMessages((m) => [
         ...m,
-        { id: crypto.randomUUID(), role: "assistant", error: true, content: `⚠️ Couldn't reach the assistant. ${msg}. Check your Webhook URL and that the workflow is active.` },
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          error: true,
+          content:
+            "The **IronPulse AI Assistant** is currently in standby because the live n8n workflow is paused or temporarily unreachable. Please try again shortly, or open **Settings** in the top-right header to connect a custom n8n webhook URL.",
+        },
       ]);
     } finally {
       setLoading(false);
@@ -125,8 +143,8 @@ export function App() {
                 IronPulse <span className="text-primary">Fitness Gym</span>
               </h1>
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span className={`size-2 rounded-full ${webhook ? "bg-primary" : "bg-destructive"}`} />
-                {webhook ? "AI Assistant connected" : "Webhook not set"}
+                <span className={`size-2 rounded-full ${offline ? "bg-amber-400" : "bg-primary"}`} />
+                {offline ? "AI Assistant in standby" : "AI Assistant connected"}
               </p>
             </div>
           </div>
@@ -152,7 +170,7 @@ export function App() {
               value={draftUrl}
               onChange={(e) => setDraftUrl(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && saveUrl()}
-              placeholder="Paste your n8n Production Webhook URL"
+              placeholder="Paste your n8n Production Webhook URL (leave blank for default)"
               aria-label="n8n Webhook URL"
               className="min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm outline-hidden focus:border-primary"
             />
@@ -164,6 +182,36 @@ export function App() {
       </header>
 
       <main className="mx-auto flex w-full max-w-4xl min-h-0 flex-1 flex-col px-4">
+        {offline && (
+          <div
+            role="status"
+            className="mt-4 flex items-start justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs text-foreground sm:text-sm"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-primary" />
+              <p className="text-muted-foreground">
+                <span className="font-semibold text-foreground">Assistant in standby:</span> The live n8n workflow is temporarily paused or unreachable. Try again shortly, or click{" "}
+                <button
+                  type="button"
+                  onClick={() => setShowSettings(true)}
+                  className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
+                >
+                  Settings
+                </button>{" "}
+                to use a different webhook URL.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOffline(false)}
+              aria-label="Dismiss notice"
+              className="shrink-0 rounded p-0.5 text-muted-foreground transition hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-2 py-4">
           {CHIPS.map((c) => (
             <button
@@ -190,7 +238,7 @@ export function App() {
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
                   <Bot className="size-4" />
                 </div>
-                <div className={`chat-md max-w-[80%] rounded-2xl rounded-tl-sm border px-4 py-2.5 text-sm ${m.error ? "border-destructive/50 bg-destructive/10" : "border-border bg-card"}`}>
+                <div className={`chat-md max-w-[80%] rounded-2xl rounded-tl-sm border px-4 py-2.5 text-sm ${m.error ? "border-primary/40 bg-primary/10" : "border-border bg-card"}`}>
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
                 </div>
               </div>
